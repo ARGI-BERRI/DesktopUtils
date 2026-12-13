@@ -4,7 +4,7 @@ version = 4
 
 [[package]]
 name = "display-controller"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "serde",
  "toml",
@@ -36,7 +36,7 @@ dependencies = [
 
 [[package]]
 name = "light-switcher"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "serde",
  "toml",
@@ -46,7 +46,7 @@ dependencies = [
 
 [[package]]
 name = "no-rounded-corners"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "serde",
  "toml",
@@ -113,7 +113,7 @@ dependencies = [
 
 [[package]]
 name = "special-chars-composer"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "serde",
  "toml",
@@ -179,7 +179,7 @@ checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
 
 [[package]]
 name = "wincommon"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "windows-sys",
 ]
