@@ -1,0 +1,27 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/wincommon",
+    "crates/display-controller",
+    "crates/light-switcher",
+    "crates/special-chars-composer",
+    "crates/no-rounded-corners",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+authors = ["ARGIA"]
+license = "Apache-2.0"
+
+[workspace.dependencies]
+windows-sys = "0.61.2"
+serde = { version = "1.0", features = ["derive"] }
+toml = "1.1"
+
+[profile.release]
+opt-level = "z"
+lto = "thin"
+codegen-units = 1
+panic = "abort"
+strip = "symbols"

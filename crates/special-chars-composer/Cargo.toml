@@ -1,0 +1,23 @@
+[package]
+name = "special-chars-composer"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+description = "Lightweight Compose key utility for typing diacritics and symbols on Windows"
+
+[[bin]]
+name = "SpecialCharsComposer"
+path = "src/main.rs"
+
+[dependencies]
+wincommon = { path = "../wincommon" }
+serde = { workspace = true }
+toml = { workspace = true }
+windows-sys = { workspace = true, features = [
+    "Win32_Foundation",
+    "Win32_System_Diagnostics_Debug",
+    "Win32_System_LibraryLoader",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_WindowsAndMessaging",
+] }
