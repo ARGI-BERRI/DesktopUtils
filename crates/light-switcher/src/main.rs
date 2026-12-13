@@ -82,7 +82,9 @@ fn cmd_status() -> i32 {
             expected.as_str()
         ));
     } else {
-        cli_println(&format!("Schedule ({mode_s}): unavailable today (polar region)"));
+        cli_println(&format!(
+            "Schedule ({mode_s}): unavailable today (polar region)"
+        ));
     }
     cli_println(&format!("Config: {}", path.display()));
     0

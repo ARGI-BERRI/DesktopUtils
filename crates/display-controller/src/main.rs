@@ -134,14 +134,13 @@ fn cmd_profile(args: &[String]) -> i32 {
         }
     };
     let Some(prof) = cfg.profiles.get(name) else {
-        cli_eprintln(&format!(
-            "profile '{name}' not found in {}",
-            path.display()
-        ));
+        cli_eprintln(&format!("profile '{name}' not found in {}", path.display()));
         return 1;
     };
     let updated = apply_profile_config(prof);
-    cli_println(&format!("Applied profile '{name}' to {updated} monitor(s)."));
+    cli_println(&format!(
+        "Applied profile '{name}' to {updated} monitor(s)."
+    ));
     0
 }
 

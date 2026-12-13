@@ -215,7 +215,15 @@ fn sd_box(px: f32, py: f32, cx: f32, cy: f32, hx: f32, hy: f32) -> f32 {
 }
 
 #[inline]
-fn sd_arc_c(px: f32, py: f32, cx: f32, cy: f32, radius: f32, half_thick: f32, gap_half_angle: f32) -> f32 {
+fn sd_arc_c(
+    px: f32,
+    py: f32,
+    cx: f32,
+    cy: f32,
+    radius: f32,
+    half_thick: f32,
+    gap_half_angle: f32,
+) -> f32 {
     let dx = px - cx;
     let ay = (py - cy).abs();
     let angle = ay.atan2(dx);
@@ -229,7 +237,13 @@ fn sd_arc_c(px: f32, py: f32, cx: f32, cy: f32, radius: f32, half_thick: f32, ga
 }
 
 #[inline]
-fn apply_disabled_slash(dst: &mut [f32; 4], px: f32, py: f32, pixel_unit: f32, color: (u8, u8, u8)) {
+fn apply_disabled_slash(
+    dst: &mut [f32; 4],
+    px: f32,
+    py: f32,
+    pixel_unit: f32,
+    color: (u8, u8, u8),
+) {
     let d_cut = sd_segment(px, py, 2.2, 13.8, 13.8, 2.2, 1.50);
     erase(dst, aa_cov(d_cut, pixel_unit));
     let d_line = sd_segment(px, py, 2.2, 13.8, 13.8, 2.2, 0.78);
@@ -315,14 +329,38 @@ fn sample_glyph_pixel(
             let hx = len * 0.5;
             let hy = t * 0.5;
 
-            let d_tl = sd_box(px, py, min_edge + hx, min_edge + hy, hx, hy)
-                .min(sd_box(px, py, min_edge + hy, min_edge + hx, hy, hx));
-            let d_tr = sd_box(px, py, max_edge - hx, min_edge + hy, hx, hy)
-                .min(sd_box(px, py, max_edge - hy, min_edge + hx, hy, hx));
-            let d_bl = sd_box(px, py, min_edge + hx, max_edge - hy, hx, hy)
-                .min(sd_box(px, py, min_edge + hy, max_edge - hx, hy, hx));
-            let d_br = sd_box(px, py, max_edge - hx, max_edge - hy, hx, hy)
-                .min(sd_box(px, py, max_edge - hy, max_edge - hx, hy, hx));
+            let d_tl = sd_box(px, py, min_edge + hx, min_edge + hy, hx, hy).min(sd_box(
+                px,
+                py,
+                min_edge + hy,
+                min_edge + hx,
+                hy,
+                hx,
+            ));
+            let d_tr = sd_box(px, py, max_edge - hx, min_edge + hy, hx, hy).min(sd_box(
+                px,
+                py,
+                max_edge - hy,
+                min_edge + hx,
+                hy,
+                hx,
+            ));
+            let d_bl = sd_box(px, py, min_edge + hx, max_edge - hy, hx, hy).min(sd_box(
+                px,
+                py,
+                min_edge + hy,
+                max_edge - hx,
+                hy,
+                hx,
+            ));
+            let d_br = sd_box(px, py, max_edge - hx, max_edge - hy, hx, hy).min(sd_box(
+                px,
+                py,
+                max_edge - hy,
+                max_edge - hx,
+                hy,
+                hx,
+            ));
             let d_brackets = d_tl.min(d_tr).min(d_bl).min(d_br);
             over(&mut dst, colors.primary, aa_cov(d_brackets, pixel_unit));
 
@@ -371,7 +409,7 @@ pub fn encode_ico(glyph: IconGlyph, surface: IconSurface, sizes: &[u32]) -> Vec<
     for &s in sizes {
         let rgba = render_rgba(glyph, surface, s);
         let xor_bytes = (s * s * 4) as usize;
-        let and_stride = (((s + 31) / 32) * 4) as usize;
+        let and_stride = (s.div_ceil(32) * 4) as usize;
         let and_bytes = and_stride * (s as usize);
         let mut dib = Vec::with_capacity(40 + xor_bytes + and_bytes);
 

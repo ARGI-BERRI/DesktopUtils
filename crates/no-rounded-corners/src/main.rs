@@ -65,12 +65,12 @@ fn make_tray_visual(enabled: bool) -> (HICON, &'static str) {
 
 fn refresh_tray() {
     STATE.with(|s| {
-        if let Ok(mut borrow) = s.try_borrow_mut() {
-            if let Some(state) = borrow.as_mut() {
-                let (icon, tip) = make_tray_visual(state.enabled);
-                if let Some(tray) = state.tray.as_mut() {
-                    tray.update(icon, tip);
-                }
+        if let Ok(mut borrow) = s.try_borrow_mut()
+            && let Some(state) = borrow.as_mut()
+        {
+            let (icon, tip) = make_tray_visual(state.enabled);
+            if let Some(tray) = state.tray.as_mut() {
+                tray.update(icon, tip);
             }
         }
     });
@@ -145,12 +145,12 @@ fn show_context_menu() {
                 }
             }),
             CMD_RELOAD => STATE.with(|s| {
-                if let Some(state) = s.borrow_mut().as_mut() {
-                    if let (_, Ok(new_cfg)) = load_config() {
-                        state.config = new_cfg.clone();
-                        set_hook_state(state.enabled, new_cfg);
-                        apply_to_all(&state.config, state.enabled);
-                    }
+                if let Some(state) = s.borrow_mut().as_mut()
+                    && let (_, Ok(new_cfg)) = load_config()
+                {
+                    state.config = new_cfg.clone();
+                    set_hook_state(state.enabled, new_cfg);
+                    apply_to_all(&state.config, state.enabled);
                 }
             }),
             CMD_OPEN_CFG => open_file_in_shell(&cfg_path),
@@ -205,12 +205,11 @@ unsafe extern "system" fn daemon_wndproc(
         _ => {
             if msg != 0 && msg == TASKBAR_CREATED_MSG.with(|m| m.get()) {
                 STATE.with(|s| {
-                    if let Ok(borrow) = s.try_borrow() {
-                        if let Some(state) = borrow.as_ref() {
-                            if let Some(tray) = state.tray.as_ref() {
-                                tray.re_add();
-                            }
-                        }
+                    if let Ok(borrow) = s.try_borrow()
+                        && let Some(state) = borrow.as_ref()
+                        && let Some(tray) = state.tray.as_ref()
+                    {
+                        tray.re_add();
                     }
                 });
                 return 0;
@@ -223,7 +222,10 @@ unsafe extern "system" fn daemon_wndproc(
 fn main() {
     enable_per_monitor_dpi();
     let args: Vec<String> = std::env::args().skip(1).collect();
-    if args.iter().any(|a| a == "--help" || a == "-h" || a == "help") {
+    if args
+        .iter()
+        .any(|a| a == "--help" || a == "-h" || a == "help")
+    {
         attach_parent_console();
         cli_println(
             "NoRoundedCorners - Lightweight 0-VRAM Windows 11 DWM corner disabler\n\

@@ -66,7 +66,8 @@ pub fn persist_compose_key(path: &Path, new_key: &str) {
 
     for line in content.lines() {
         let trimmed = line.trim_start();
-        if !trimmed.starts_with('#') && trimmed.starts_with("compose_key") && trimmed.contains('=') {
+        if !trimmed.starts_with('#') && trimmed.starts_with("compose_key") && trimmed.contains('=')
+        {
             out.push(format!("compose_key = \"{new_key}\""));
             replaced = true;
         } else {

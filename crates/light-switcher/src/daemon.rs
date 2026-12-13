@@ -9,7 +9,7 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetMessageW, HICON,
     KillTimer, MSG, PBT_APMRESUMEAUTOMATIC, PBT_APMRESUMESUSPEND, PostQuitMessage,
     RegisterClassExW, SetTimer, TranslateMessage, WM_DESTROY, WM_HOTKEY, WM_LBUTTONUP,
-    WM_POWERBROADCAST, WM_RBUTTONUP, WM_SETTINGCHANGE, WM_THEMECHANGED, WM_TIMER, WM_TIMECHANGE,
+    WM_POWERBROADCAST, WM_RBUTTONUP, WM_SETTINGCHANGE, WM_THEMECHANGED, WM_TIMECHANGE, WM_TIMER,
     WNDCLASSEXW, WS_EX_TOOLWINDOW, WS_POPUP,
 };
 
@@ -140,12 +140,12 @@ fn refresh_tray_visual_safe(known_theme: Option<Theme>) {
     let theme = known_theme.unwrap_or_else(|| read_theme_state().effective_theme());
     let clock = current_local_clock();
     STATE.with(|s| {
-        if let Ok(mut borrow) = s.try_borrow_mut() {
-            if let Some(state) = borrow.as_mut() {
-                let (icon, tip) = tray_visual_for(theme, &state.config, &clock);
-                if let Some(tray) = state.tray.as_mut() {
-                    tray.update(icon, &tip);
-                }
+        if let Ok(mut borrow) = s.try_borrow_mut()
+            && let Some(state) = borrow.as_mut()
+        {
+            let (icon, tip) = tray_visual_for(theme, &state.config, &clock);
+            if let Some(tray) = state.tray.as_mut() {
+                tray.update(icon, &tip);
             }
         }
     });
@@ -359,11 +359,11 @@ fn show_context_menu() {
                 let (_, res) = load_config();
                 if let Ok(new_cfg) = res {
                     STATE.with(|s| {
-                        if let Ok(mut borrow) = s.try_borrow_mut() {
-                            if let Some(state) = borrow.as_mut() {
-                                state.config = new_cfg;
-                                register_toggle_hotkey(state);
-                            }
+                        if let Ok(mut borrow) = s.try_borrow_mut()
+                            && let Some(state) = borrow.as_mut()
+                        {
+                            state.config = new_cfg;
+                            register_toggle_hotkey(state);
                         }
                     });
                     check_schedule_safe(true);
@@ -450,12 +450,11 @@ unsafe extern "system" fn daemon_wndproc(
         _ => {
             if msg != 0 && msg == TASKBAR_CREATED_MSG.with(|m| m.get()) {
                 STATE.with(|s| {
-                    if let Ok(borrow) = s.try_borrow() {
-                        if let Some(state) = borrow.as_ref() {
-                            if let Some(tray) = state.tray.as_ref() {
-                                tray.re_add();
-                            }
-                        }
+                    if let Ok(borrow) = s.try_borrow()
+                        && let Some(state) = borrow.as_ref()
+                        && let Some(tray) = state.tray.as_ref()
+                    {
+                        tray.re_add();
                     }
                 });
                 return 0;

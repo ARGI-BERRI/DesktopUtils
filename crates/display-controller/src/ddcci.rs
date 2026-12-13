@@ -285,13 +285,16 @@ pub fn apply_monitor_changes(
                 if let Some(chg) = brightness {
                     let target_pct = match chg {
                         ValueChange::Set(v) => Some(v.min(100)),
-                        ValueChange::Delta(_) => read_brightness(pm.hPhysicalMonitor)
-                            .map(|(min, cur, max)| apply_delta(normalize_to_pct(min, cur, max), chg)),
-                    };
-                    if let Some(pct) = target_pct {
-                        if write_brightness(pm.hPhysicalMonitor, pct) {
-                            did_any = true;
+                        ValueChange::Delta(_) => {
+                            read_brightness(pm.hPhysicalMonitor).map(|(min, cur, max)| {
+                                apply_delta(normalize_to_pct(min, cur, max), chg)
+                            })
                         }
+                    };
+                    if let Some(pct) = target_pct
+                        && write_brightness(pm.hPhysicalMonitor, pct)
+                    {
+                        did_any = true;
                     }
                 }
 
@@ -302,13 +305,16 @@ pub fn apply_monitor_changes(
                 if let Some(chg) = contrast {
                     let target_pct = match chg {
                         ValueChange::Set(v) => Some(v.min(100)),
-                        ValueChange::Delta(_) => read_contrast(pm.hPhysicalMonitor)
-                            .map(|(min, cur, max)| apply_delta(normalize_to_pct(min, cur, max), chg)),
-                    };
-                    if let Some(pct) = target_pct {
-                        if write_contrast(pm.hPhysicalMonitor, pct) {
-                            did_any = true;
+                        ValueChange::Delta(_) => {
+                            read_contrast(pm.hPhysicalMonitor).map(|(min, cur, max)| {
+                                apply_delta(normalize_to_pct(min, cur, max), chg)
+                            })
                         }
+                    };
+                    if let Some(pct) = target_pct
+                        && write_contrast(pm.hPhysicalMonitor, pct)
+                    {
+                        did_any = true;
                     }
                 }
 

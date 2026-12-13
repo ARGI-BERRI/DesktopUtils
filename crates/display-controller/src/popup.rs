@@ -292,15 +292,7 @@ fn reposition_window(hwnd: HWND, width: i32, height: i32, dpi: u32) {
         SystemParametersInfoW(SPI_GETWORKAREA, 0, &mut work_area as *mut _ as *mut _, 0);
         let x = work_area.right - width - scale(12, dpi);
         let y_pos = work_area.bottom - height - scale(12, dpi);
-        SetWindowPos(
-            hwnd,
-            HWND_TOPMOST,
-            x,
-            y_pos,
-            width,
-            height,
-            SWP_NOACTIVATE,
-        );
+        SetWindowPos(hwnd, HWND_TOPMOST, x, y_pos, width, height, SWP_NOACTIVATE);
     }
 }
 
@@ -374,7 +366,11 @@ pub fn open_popup(
     let height = state.height;
 
     unsafe {
-        SetWindowLongPtrW(hwnd, -21 /* GWLP_USERDATA */, Box::into_raw(state) as isize);
+        SetWindowLongPtrW(
+            hwnd,
+            -21, /* GWLP_USERDATA */
+            Box::into_raw(state) as isize,
+        );
     }
 
     reposition_window(hwnd, width, height, dpi);
@@ -411,13 +407,13 @@ pub fn sync_popup_snapshots(hwnd: HWND, snapshots: &[MonitorSnapshot]) {
     for slider in &mut state.sliders {
         match slider.scope {
             TargetScope::Monitor(idx) => {
-                if let Some(m) = ddcci.iter().find(|m| m.index == idx) {
-                    if let Some(v) = match slider.kind {
+                if let Some(m) = ddcci.iter().find(|m| m.index == idx)
+                    && let Some(v) = match slider.kind {
                         ControlKind::Brightness => m.brightness,
                         ControlKind::Contrast => m.contrast,
-                    } {
-                        slider.value = v.min(100);
                     }
+                {
+                    slider.value = v.min(100);
                 }
             }
             TargetScope::All => {
@@ -446,11 +442,7 @@ fn average_kind(monitors: &[&MonitorSnapshot], kind: ControlKind) -> Option<u32>
             count += 1;
         }
     }
-    if count > 0 {
-        Some((sum + count / 2) / count)
-    } else {
-        None
-    }
+    (sum + count / 2).checked_div(count)
 }
 
 fn build_initial_state(
@@ -465,7 +457,12 @@ fn build_initial_state(
     let width = scale(390, dpi);
     let outer_pad = scale(14, dpi);
     let header_h = scale(30, dpi);
-    let header_rect = make_rect(outer_pad, outer_pad, width - outer_pad, outer_pad + header_h);
+    let header_rect = make_rect(
+        outer_pad,
+        outer_pad,
+        width - outer_pad,
+        outer_pad + header_h,
+    );
 
     let mut buttons = Vec::new();
     let mut bx = header_rect.right;
@@ -840,7 +837,11 @@ fn paint_flyout(hwnd: HWND, state: &FlyoutState) {
 
         for (card_idx, card) in state.cards.iter().enumerate() {
             let fill = if card.is_sync { p.card_sync } else { p.card };
-            let bdr = if card.is_sync { p.border_sync } else { p.border };
+            let bdr = if card.is_sync {
+                p.border_sync
+            } else {
+                p.border
+            };
             let c_brush = CreateSolidBrush(fill);
             let c_pen = CreatePen(PS_SOLID, 1, bdr);
             let old_p = SelectObject(mem_dc, c_pen as _);
@@ -888,15 +889,20 @@ fn paint_flyout(hwnd: HWND, state: &FlyoutState) {
                     s.row_rect.bottom,
                 );
                 let lw = to_wide(s.label);
-                DrawTextW(mem_dc, lw.as_ptr(), -1, &mut lr, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+                DrawTextW(
+                    mem_dc,
+                    lw.as_ptr(),
+                    -1,
+                    &mut lr,
+                    DT_LEFT | DT_VCENTER | DT_SINGLELINE,
+                );
 
-                let thumb_r = if state.dragging_slider == Some(s_idx)
-                    || state.hover_slider == Some(s_idx)
-                {
-                    scale(8, state.dpi)
-                } else {
-                    scale(7, state.dpi)
-                };
+                let thumb_r =
+                    if state.dragging_slider == Some(s_idx) || state.hover_slider == Some(s_idx) {
+                        scale(8, state.dpi)
+                    } else {
+                        scale(7, state.dpi)
+                    };
                 let bar_h = scale(4, state.dpi).max(2);
                 let cy = (s.track_rect.top + s.track_rect.bottom) / 2;
                 let bar_top = cy - bar_h / 2;
@@ -910,15 +916,7 @@ fn paint_flyout(hwnd: HWND, state: &FlyoutState) {
                 let track_pen = CreatePen(PS_SOLID, 1, p.track_bg);
                 let op = SelectObject(mem_dc, track_pen as _);
                 let ob = SelectObject(mem_dc, track_brush as _);
-                RoundRect(
-                    mem_dc,
-                    start_x,
-                    bar_top,
-                    end_x,
-                    bar_bottom,
-                    bar_h,
-                    bar_h,
-                );
+                RoundRect(mem_dc, start_x, bar_top, end_x, bar_bottom, bar_h, bar_h);
                 SelectObject(mem_dc, ob);
                 SelectObject(mem_dc, op);
                 DeleteObject(track_brush as _);
@@ -933,15 +931,7 @@ fn paint_flyout(hwnd: HWND, state: &FlyoutState) {
                     let acc_pen = CreatePen(PS_SOLID, 1, accent);
                     let op = SelectObject(mem_dc, acc_pen as _);
                     let ob = SelectObject(mem_dc, acc_brush as _);
-                    RoundRect(
-                        mem_dc,
-                        start_x,
-                        bar_top,
-                        fill_x,
-                        bar_bottom,
-                        bar_h,
-                        bar_h,
-                    );
+                    RoundRect(mem_dc, start_x, bar_top, fill_x, bar_bottom, bar_h, bar_h);
                     SelectObject(mem_dc, ob);
                     SelectObject(mem_dc, op);
                     DeleteObject(acc_brush as _);
@@ -989,50 +979,67 @@ fn paint_flyout(hwnd: HWND, state: &FlyoutState) {
                     s.row_rect.bottom,
                 );
                 let vw = to_wide(&format!("{}%", s.value));
-                DrawTextW(mem_dc, vw.as_ptr(), -1, &mut vr, DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
+                DrawTextW(
+                    mem_dc,
+                    vw.as_ptr(),
+                    -1,
+                    &mut vr,
+                    DT_RIGHT | DT_VCENTER | DT_SINGLELINE,
+                );
             }
 
             // Draw the collapsible Individual Displays bar right after the Sync card (card_idx == 0)
-            if card_idx == 0 {
-                if let Some(t_rect) = state.toggle_rect {
-                    let fill = if state.hover_toggle { p.btn_hover } else { p.btn_bg };
-                    let t_brush = CreateSolidBrush(fill);
-                    let t_pen = CreatePen(PS_SOLID, 1, p.border);
-                    let op = SelectObject(mem_dc, t_pen as _);
-                    let ob = SelectObject(mem_dc, t_brush as _);
-                    let rad = scale(6, state.dpi);
-                    RoundRect(
-                        mem_dc,
-                        t_rect.left,
-                        t_rect.top,
-                        t_rect.right,
-                        t_rect.bottom,
-                        rad,
-                        rad,
-                    );
-                    SelectObject(mem_dc, ob);
-                    SelectObject(mem_dc, op);
-                    DeleteObject(t_brush as _);
-                    DeleteObject(t_pen as _);
+            if card_idx == 0
+                && let Some(t_rect) = state.toggle_rect
+            {
+                let fill = if state.hover_toggle {
+                    p.btn_hover
+                } else {
+                    p.btn_bg
+                };
+                let t_brush = CreateSolidBrush(fill);
+                let t_pen = CreatePen(PS_SOLID, 1, p.border);
+                let op = SelectObject(mem_dc, t_pen as _);
+                let ob = SelectObject(mem_dc, t_brush as _);
+                let rad = scale(6, state.dpi);
+                RoundRect(
+                    mem_dc,
+                    t_rect.left,
+                    t_rect.top,
+                    t_rect.right,
+                    t_rect.bottom,
+                    rad,
+                    rad,
+                );
+                SelectObject(mem_dc, ob);
+                SelectObject(mem_dc, op);
+                DeleteObject(t_brush as _);
+                DeleteObject(t_pen as _);
 
-                    SelectObject(mem_dc, state.font_regular as _);
-                    SetTextColor(mem_dc, p.text_muted);
-                    let arrow = if state.individual_expanded { "▾" } else { "▸" };
-                    let mut tr = make_rect(
-                        t_rect.left + scale(10, state.dpi),
-                        t_rect.top,
-                        t_rect.right - scale(10, state.dpi),
-                        t_rect.bottom,
-                    );
-                    let tw = to_wide(&format!("{arrow} Individual Displays ({})", state.toggle_count));
-                    DrawTextW(
-                        mem_dc,
-                        tw.as_ptr(),
-                        -1,
-                        &mut tr,
-                        DT_LEFT | DT_VCENTER | DT_SINGLELINE,
-                    );
-                }
+                SelectObject(mem_dc, state.font_regular as _);
+                SetTextColor(mem_dc, p.text_muted);
+                let arrow = if state.individual_expanded {
+                    "▾"
+                } else {
+                    "▸"
+                };
+                let mut tr = make_rect(
+                    t_rect.left + scale(10, state.dpi),
+                    t_rect.top,
+                    t_rect.right - scale(10, state.dpi),
+                    t_rect.bottom,
+                );
+                let tw = to_wide(&format!(
+                    "{arrow} Individual Displays ({})",
+                    state.toggle_count
+                ));
+                DrawTextW(
+                    mem_dc,
+                    tw.as_ptr(),
+                    -1,
+                    &mut tr,
+                    DT_LEFT | DT_VCENTER | DT_SINGLELINE,
+                );
             }
         }
 
@@ -1057,7 +1064,9 @@ unsafe extern "system" fn popup_wndproc(
     wparam: WPARAM,
     lparam: LPARAM,
 ) -> LRESULT {
-    let ptr = unsafe { GetWindowLongPtrW(hwnd, -21 /* GWLP_USERDATA */) } as *mut FlyoutState;
+    let ptr = unsafe {
+        GetWindowLongPtrW(hwnd, -21 /* GWLP_USERDATA */)
+    } as *mut FlyoutState;
 
     match msg {
         WM_ERASEBKGND => 1,
@@ -1077,7 +1086,10 @@ unsafe extern "system" fn popup_wndproc(
                     windows_sys::Win32::UI::WindowsAndMessaging::GetCursorPos(&mut pt);
                     windows_sys::Win32::Graphics::Gdi::ScreenToClient(hwnd, &mut pt);
                 }
-                let over_interactive = state.buttons.iter().any(|b| pt_in_rect(&b.rect, pt.x, pt.y))
+                let over_interactive = state
+                    .buttons
+                    .iter()
+                    .any(|b| pt_in_rect(&b.rect, pt.x, pt.y))
                     || state
                         .toggle_rect
                         .as_ref()
@@ -1089,7 +1101,11 @@ unsafe extern "system" fn popup_wndproc(
                 let cur = unsafe {
                     LoadCursorW(
                         null_mut(),
-                        if over_interactive { IDC_HAND } else { IDC_ARROW },
+                        if over_interactive {
+                            IDC_HAND
+                        } else {
+                            IDC_ARROW
+                        },
                     )
                 };
                 unsafe {
@@ -1107,7 +1123,9 @@ unsafe extern "system" fn popup_wndproc(
                 if let Some(btn) = state.buttons.iter().find(|b| pt_in_rect(&b.rect, x, y)) {
                     match &btn.action {
                         ButtonAction::Profile(name) => {
-                            let _ = state.tx.send(WorkerCmd::ApplyProfile { name: name.clone() });
+                            let _ = state
+                                .tx
+                                .send(WorkerCmd::ApplyProfile { name: name.clone() });
                         }
                         ButtonAction::Refresh => {
                             let _ = state.tx.send(WorkerCmd::RefreshSnapshot);

@@ -39,7 +39,8 @@ fn write_std(std_handle_id: u32, msg: &str) {
         line.push_str("\r\n");
 
         let mut mode: u32 = 0;
-        let is_console = GetFileType(handle) == FILE_TYPE_CHAR && GetConsoleMode(handle, &mut mode) != 0;
+        let is_console =
+            GetFileType(handle) == FILE_TYPE_CHAR && GetConsoleMode(handle, &mut mode) != 0;
 
         if is_console {
             let wide: Vec<u16> = line.encode_utf16().collect();

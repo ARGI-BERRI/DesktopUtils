@@ -1,0 +1,80 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build-and-test:
+    name: Build, Lint & Test (Windows x86_64)
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache Cargo dependencies and build artifacts
+        uses: Swatinem/rust-cache@v2
+
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+
+      - name: Run Clippy
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+      - name: Run unit tests
+        run: cargo test --workspace --locked
+
+      - name: Build release binaries
+        run: cargo build --workspace --release --locked
+
+      - name: Verify binaries and stage artifacts
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $bins = @(
+            'DisplayController.exe',
+            'LightSwitcher.exe',
+            'SpecialCharsComposer.exe',
+            'NoRoundedCorners.exe'
+          )
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+
+          foreach ($bin in $bins) {
+            $path = Join-Path 'target/release' $bin
+            if (-not (Test-Path $path -PathType Leaf)) {
+              throw "Expected release binary not found: $path"
+            }
+            $item = Get-Item $path
+            $ver = $item.VersionInfo.FileVersion
+            $kb = [math]::Round($item.Length / 1KB, 1)
+            Write-Host ("{0,-28} {1,8} KB   FileVersion={2}" -f $bin, $kb, $ver)
+            Copy-Item -Path $path -Destination (Join-Path 'dist' $bin) -Force
+          }
+
+      - name: Upload release binaries artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: DesktopUtils-windows-x86_64
+          path: dist/
+          retention-days: 7

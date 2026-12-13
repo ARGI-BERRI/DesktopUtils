@@ -1,0 +1,54 @@
+name: Bug Report
+description: Report a bug in one of the DesktopUtils executables
+title: "[Bug]: "
+labels:
+  - bug
+body:
+  - type: dropdown
+    id: utility
+    attributes:
+      label: Utility
+      description: Which DesktopUtils executable is affected?
+      options:
+        - DisplayController.exe
+        - LightSwitcher.exe
+        - SpecialCharsComposer.exe
+        - NoRoundedCorners.exe
+        - Multiple / Workspace
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Release tag or commit hash (e.g., v0.1.0).
+      placeholder: "v0.1.0"
+    validations:
+      required: true
+
+  - type: input
+    id: windows_version
+    attributes:
+      label: Windows Version
+      description: Output of `winver` (e.g., Windows 11 24H2 Build 26100).
+      placeholder: "Windows 11 24H2"
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Description & Reproduction Steps
+      description: What happened, what did you expect, and how can it be reproduced?
+    validations:
+      required: true
+
+  - type: textarea
+    id: config
+    attributes:
+      label: Configuration (optional)
+      description: Relevant `<app>.toml` contents (or `.XCompose` snippet for SpecialCharsComposer).
+      render: toml
+    validations:
+      required: false

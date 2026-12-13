@@ -1,0 +1,117 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  release:
+    name: Build & Publish Windows Release
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate tag matches Cargo.toml version
+        id: meta
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tag = '${{ github.ref_name }}'
+          $tagVer = $tag.TrimStart('v')
+
+          $cargoToml = Get-Content -Raw -Path 'Cargo.toml'
+          $match = [regex]::Match(
+            $cargoToml,
+            '(?ms)^\[workspace\.package\]\s*(?:.*?\r?\n)*?version\s*=\s*"([^"]+)"'
+          )
+          if (-not $match.Success) {
+            throw 'Could not find [workspace.package] version in Cargo.toml.'
+          }
+          $cargoVer = $match.Groups[1].Value
+
+          if ($tagVer -ne $cargoVer) {
+            throw "Tag version '$tagVer' (from '$tag') does not match Cargo.toml [workspace.package] version '$cargoVer'. Update Cargo.toml so embedded Win32 VERSIONINFO matches the release tag."
+          }
+
+          $isPrerelease = ($tagVer -match '-').ToString().ToLowerInvariant()
+          "prerelease=$isPrerelease" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          Write-Host "Validated release tag $tag (version $cargoVer, prerelease=$isPrerelease)"
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - name: Cache Cargo dependencies and build artifacts
+        uses: Swatinem/rust-cache@v2
+
+      - name: Run unit tests
+        run: cargo test --workspace --locked
+
+      - name: Build release binaries
+        run: cargo build --workspace --release --locked --target x86_64-pc-windows-msvc
+
+      - name: Package release assets and checksums
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tag = '${{ github.ref_name }}'
+          $bins = @(
+            'DisplayController.exe',
+            'LightSwitcher.exe',
+            'SpecialCharsComposer.exe',
+            'NoRoundedCorners.exe'
+          )
+          $releaseDir = 'target/x86_64-pc-windows-msvc/release'
+          $bundleName = "DesktopUtils-$tag-x86_64-windows"
+          $stageDir = Join-Path 'staging' $bundleName
+          $assetsDir = 'release-assets'
+
+          New-Item -ItemType Directory -Force -Path $stageDir, $assetsDir | Out-Null
+
+          foreach ($bin in $bins) {
+            $src = Join-Path $releaseDir $bin
+            if (-not (Test-Path $src -PathType Leaf)) {
+              throw "Expected release binary not found: $src"
+            }
+            Copy-Item -Path $src -Destination (Join-Path $stageDir $bin) -Force
+            Copy-Item -Path $src -Destination (Join-Path $assetsDir $bin) -Force
+          }
+
+          Copy-Item -Path 'README.md' -Destination (Join-Path $stageDir 'README.md') -Force
+          Copy-Item -Path 'LICENSE' -Destination (Join-Path $stageDir 'LICENSE') -Force
+
+          $zipPath = Join-Path $assetsDir "$bundleName.zip"
+          Compress-Archive -Path $stageDir -DestinationPath $zipPath -Force
+
+          $checksumLines = Get-ChildItem -Path $assetsDir -File |
+            Sort-Object Name |
+            ForEach-Object {
+              $hash = (Get-FileHash -Path $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+              "$hash  $($_.Name)"
+            }
+          $utf8NoBom = [System.Text.UTF8Encoding]::new($false)
+          [System.IO.File]::WriteAllLines(
+            (Join-Path (Resolve-Path $assetsDir) 'SHA256SUMS.txt'),
+            $checksumLines,
+            $utf8NoBom
+          )
+
+          Get-Content (Join-Path $assetsDir 'SHA256SUMS.txt')
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: release-assets/*
+          generate_release_notes: true
+          prerelease: ${{ steps.meta.outputs.prerelease == 'true' }}
+          fail_on_unmatched_files: true

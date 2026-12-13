@@ -21,8 +21,8 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
     TPM_RIGHTBUTTON, TrackPopupMenu, WM_APP, WM_NULL,
 };
 
-pub use crate::icon_art::{IconGlyph, IconSurface};
 use crate::icon_art::render_rgba;
+pub use crate::icon_art::{IconGlyph, IconSurface};
 use crate::utf16::{from_wide_slice, to_wide};
 
 pub const WM_TRAY_CALLBACK: u32 = WM_APP + 1;
@@ -32,6 +32,7 @@ const PERSONALIZE_SUBKEY: &str =
 
 /// Registers the `TaskbarCreated` broadcast message so tray icons can be restored
 /// whenever `explorer.exe` restarts.
+#[allow(clippy::not_unsafe_ptr_arg_deref)]
 pub fn register_taskbar_created(hwnd: HWND) -> u32 {
     let msg_name = to_wide("TaskbarCreated");
     unsafe {
@@ -47,7 +48,8 @@ pub fn register_taskbar_created(hwnd: HWND) -> u32 {
 pub fn is_system_light_theme() -> bool {
     let subkey = to_wide(PERSONALIZE_SUBKEY);
     let mut hkey: HKEY = null_mut();
-    let status = unsafe { RegOpenKeyExW(HKEY_CURRENT_USER, subkey.as_ptr(), 0, KEY_READ, &mut hkey) };
+    let status =
+        unsafe { RegOpenKeyExW(HKEY_CURRENT_USER, subkey.as_ptr(), 0, KEY_READ, &mut hkey) };
     if status != ERROR_SUCCESS {
         return false;
     }
@@ -109,8 +111,9 @@ pub fn system_tray_icon_size() -> u32 {
 }
 
 /// Loads the embedded executable icon resource (`ID = 1`) for `WNDCLASSEXW.hIcon` / `hIconSm`.
+#[allow(clippy::not_unsafe_ptr_arg_deref)]
 pub fn load_embedded_app_icon(hinstance: HINSTANCE) -> HICON {
-    unsafe { LoadIconW(hinstance, 1usize as *const u16) }
+    unsafe { LoadIconW(hinstance, std::ptr::without_provenance::<u16>(1)) }
 }
 
 /// Creates a DPI-scaled, anti-aliased tray `HICON` adapting to the current Windows taskbar theme.
@@ -156,7 +159,8 @@ fn create_icon_from_rgba(glyph: IconGlyph, surface: IconSurface, size: u32) -> H
     }
 
     // Write bottom-up BGRA pixels into the DIB section.
-    let dst = unsafe { std::slice::from_raw_parts_mut(dib_bits as *mut u8, (size * size * 4) as usize) };
+    let dst =
+        unsafe { std::slice::from_raw_parts_mut(dib_bits as *mut u8, (size * size * 4) as usize) };
     for y in 0..size {
         let src_y = size - 1 - y;
         for x in 0..size {
@@ -170,7 +174,7 @@ fn create_icon_from_rgba(glyph: IconGlyph, surface: IconSurface, size: u32) -> H
     }
 
     // CreateBitmap uses top-down rows with WORD (2-byte) stride alignment.
-    let mask_stride = (((size + 15) / 16) * 2) as usize;
+    let mask_stride = (size.div_ceil(16) * 2) as usize;
     let mut mask_bits = vec![0u8; mask_stride * (size as usize)];
     for y in 0..size {
         let row_start = (y as usize) * mask_stride;
@@ -182,15 +186,8 @@ fn create_icon_from_rgba(glyph: IconGlyph, surface: IconSurface, size: u32) -> H
         }
     }
 
-    let hbm_mask: HBITMAP = unsafe {
-        CreateBitmap(
-            size as i32,
-            size as i32,
-            1,
-            1,
-            mask_bits.as_ptr().cast(),
-        )
-    };
+    let hbm_mask: HBITMAP =
+        unsafe { CreateBitmap(size as i32, size as i32, 1, 1, mask_bits.as_ptr().cast()) };
     if hbm_mask.is_null() {
         unsafe {
             DeleteObject(hbm_color);
@@ -307,6 +304,7 @@ pub enum MenuItem {
 }
 
 /// Shows a Win32 context menu at the cursor position and returns the chosen action ID.
+#[allow(clippy::not_unsafe_ptr_arg_deref)]
 pub fn show_popup_menu(hwnd: HWND, items: &[MenuItem]) -> Option<u32> {
     unsafe {
         let hmenu = CreatePopupMenu();
@@ -402,7 +400,7 @@ mod tests {
 
                     let mut opaque = 0usize;
                     let mut semi = 0usize;
-                    for px in rgba.chunks_exact(4) {
+                    for px in rgba.as_chunks::<4>().0 {
                         if px[3] == 255 {
                             opaque += 1;
                         } else if px[3] > 0 {
@@ -410,14 +408,21 @@ mod tests {
                         }
                     }
                     assert!(opaque > 0, "{glyph:?} at {size}px has no opaque pixels");
-                    assert!(semi > 0, "{glyph:?} at {size}px lacks anti-aliased edge pixels");
+                    assert!(
+                        semi > 0,
+                        "{glyph:?} at {size}px lacks anti-aliased edge pixels"
+                    );
 
                     // Corners should remain transparent (frameless design).
                     let tl = rgba[3];
                     let tr = rgba[((size - 1) * 4 + 3) as usize];
                     let bl = rgba[((size - 1) * size * 4 + 3) as usize];
                     let br = rgba[((size * size - 1) * 4 + 3) as usize];
-                    assert_eq!((tl, tr, bl, br), (0, 0, 0, 0), "{glyph:?} corners not transparent");
+                    assert_eq!(
+                        (tl, tr, bl, br),
+                        (0, 0, 0, 0),
+                        "{glyph:?} corners not transparent"
+                    );
                 }
             }
         }
@@ -430,7 +435,10 @@ mod tests {
             assert!(ico.len() > 6 + EXE_ICON_SIZES.len() * 16);
             assert_eq!(u16::from_le_bytes([ico[0], ico[1]]), 0);
             assert_eq!(u16::from_le_bytes([ico[2], ico[3]]), 1);
-            assert_eq!(u16::from_le_bytes([ico[4], ico[5]]) as usize, EXE_ICON_SIZES.len());
+            assert_eq!(
+                u16::from_le_bytes([ico[4], ico[5]]) as usize,
+                EXE_ICON_SIZES.len()
+            );
 
             let mut expected_offset = 6 + EXE_ICON_SIZES.len() * 16;
             for (idx, &s) in EXE_ICON_SIZES.iter().enumerate() {
@@ -441,18 +449,26 @@ mod tests {
                 assert_eq!(u16::from_le_bytes([entry[4], entry[5]]), 1);
                 assert_eq!(u16::from_le_bytes([entry[6], entry[7]]), 32);
 
-                let bytes_in_res = u32::from_le_bytes([entry[8], entry[9], entry[10], entry[11]]) as usize;
-                let offset = u32::from_le_bytes([entry[12], entry[13], entry[14], entry[15]]) as usize;
+                let bytes_in_res =
+                    u32::from_le_bytes([entry[8], entry[9], entry[10], entry[11]]) as usize;
+                let offset =
+                    u32::from_le_bytes([entry[12], entry[13], entry[14], entry[15]]) as usize;
                 assert_eq!(offset, expected_offset);
 
-                let and_stride = (((s + 31) / 32) * 4) as usize;
+                let and_stride = (s.div_ceil(32) * 4) as usize;
                 let expected_dib_len = 40 + (s * s * 4) as usize + and_stride * (s as usize);
                 assert_eq!(bytes_in_res, expected_dib_len);
 
                 let dib = &ico[offset..offset + bytes_in_res];
                 assert_eq!(u32::from_le_bytes([dib[0], dib[1], dib[2], dib[3]]), 40);
-                assert_eq!(i32::from_le_bytes([dib[4], dib[5], dib[6], dib[7]]), s as i32);
-                assert_eq!(i32::from_le_bytes([dib[8], dib[9], dib[10], dib[11]]), (s * 2) as i32);
+                assert_eq!(
+                    i32::from_le_bytes([dib[4], dib[5], dib[6], dib[7]]),
+                    s as i32
+                );
+                assert_eq!(
+                    i32::from_le_bytes([dib[8], dib[9], dib[10], dib[11]]),
+                    (s * 2) as i32
+                );
 
                 expected_offset += bytes_in_res;
             }

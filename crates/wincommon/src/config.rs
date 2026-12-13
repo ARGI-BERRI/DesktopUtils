@@ -24,12 +24,12 @@ pub fn resolve_config_path(app_name: &str) -> PathBuf {
         return portable;
     }
 
-    if let Ok(appdata) = std::env::var("APPDATA") {
-        if !appdata.is_empty() {
-            return PathBuf::from(appdata)
-                .join("DesktopUtils")
-                .join(format!("{app_name}.toml"));
-        }
+    if let Ok(appdata) = std::env::var("APPDATA")
+        && !appdata.is_empty()
+    {
+        return PathBuf::from(appdata)
+            .join("DesktopUtils")
+            .join(format!("{app_name}.toml"));
     }
 
     portable

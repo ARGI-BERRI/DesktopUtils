@@ -160,12 +160,11 @@ pub fn run_daemon() -> i32 {
 
 fn refresh_tray() {
     STATE.with(|s| {
-        if let Ok(mut borrow) = s.try_borrow_mut() {
-            if let Some(state) = borrow.as_mut() {
-                if let Some(tray) = state.tray.as_mut() {
-                    tray.update(create_tray_icon(IconGlyph::Sliders), "Display Controller");
-                }
-            }
+        if let Ok(mut borrow) = s.try_borrow_mut()
+            && let Some(state) = borrow.as_mut()
+            && let Some(tray) = state.tray.as_mut()
+        {
+            tray.update(create_tray_icon(IconGlyph::Sliders), "Display Controller");
         }
     });
 }
@@ -234,33 +233,32 @@ fn worker_loop(hwnd_raw: usize, rx: Receiver<WorkerCmd>, mut config: Config) {
             Err(mpsc::RecvTimeoutError::Disconnected) => break,
         }
 
-        if let Some(t) = last_event {
-            if (!pending_sets.is_empty() || !pending_all.is_empty())
-                && t.elapsed() >= Duration::from_millis(45)
-            {
-                let batch_all = std::mem::take(&mut pending_all);
-                let batch_sets = std::mem::take(&mut pending_sets);
+        if let Some(t) = last_event
+            && (!pending_sets.is_empty() || !pending_all.is_empty())
+            && t.elapsed() >= Duration::from_millis(45)
+        {
+            let batch_all = std::mem::take(&mut pending_all);
+            let batch_sets = std::mem::take(&mut pending_sets);
 
-                let all_bri = batch_all.get(&0).copied().map(ValueChange::Set);
-                let all_con = batch_all.get(&1).copied().map(ValueChange::Set);
-                if all_bri.is_some() || all_con.is_some() {
-                    apply_monitor_changes(None, all_bri, all_con);
-                }
+            let all_bri = batch_all.get(&0).copied().map(ValueChange::Set);
+            let all_con = batch_all.get(&1).copied().map(ValueChange::Set);
+            if all_bri.is_some() || all_con.is_some() {
+                apply_monitor_changes(None, all_bri, all_con);
+            }
 
-                for ((idx, k), val) in batch_sets {
-                    match k {
-                        0 => {
-                            apply_monitor_changes(Some(idx), Some(ValueChange::Set(val)), None);
-                        }
-                        _ => {
-                            apply_monitor_changes(Some(idx), None, Some(ValueChange::Set(val)));
-                        }
+            for ((idx, k), val) in batch_sets {
+                match k {
+                    0 => {
+                        apply_monitor_changes(Some(idx), Some(ValueChange::Set(val)), None);
+                    }
+                    _ => {
+                        apply_monitor_changes(Some(idx), None, Some(ValueChange::Set(val)));
                     }
                 }
-
-                last_event = None;
-                publish_snapshot(hwnd_raw);
             }
+
+            last_event = None;
+            publish_snapshot(hwnd_raw);
         }
     }
 }
@@ -353,10 +351,10 @@ fn toggle_slider_popup() {
 
     let popup = open_popup(owner, &snapshots, &profiles, expanded, tx);
     STATE.with(|s| {
-        if let Ok(mut borrow) = s.try_borrow_mut() {
-            if let Some(state) = borrow.as_mut() {
-                state.popup_hwnd = popup;
-            }
+        if let Ok(mut borrow) = s.try_borrow_mut()
+            && let Some(state) = borrow.as_mut()
+        {
+            state.popup_hwnd = popup;
         }
     });
 }
@@ -368,7 +366,12 @@ fn show_context_menu() {
         };
         borrow.as_ref().map(|state| {
             let names: Vec<String> = state.config.profiles.keys().cloned().collect();
-            (state.hwnd, names, state.config_path.clone(), state.tx.clone())
+            (
+                state.hwnd,
+                names,
+                state.config_path.clone(),
+                state.tx.clone(),
+            )
         })
     }) else {
         return;
@@ -436,13 +439,12 @@ fn show_context_menu() {
             }
             CMD_RELOAD => {
                 STATE.with(|s| {
-                    if let Ok(mut borrow) = s.try_borrow_mut() {
-                        if let Some(state) = borrow.as_mut() {
-                            if let (_, Ok(new_cfg)) = load_config() {
-                                state.config = new_cfg;
-                                register_all_hotkeys(state);
-                            }
-                        }
+                    if let Ok(mut borrow) = s.try_borrow_mut()
+                        && let Some(state) = borrow.as_mut()
+                        && let (_, Ok(new_cfg)) = load_config()
+                    {
+                        state.config = new_cfg;
+                        register_all_hotkeys(state);
                     }
                 });
                 let _ = tx.send(WorkerCmd::RefreshSnapshot);
@@ -480,10 +482,10 @@ unsafe extern "system" fn daemon_wndproc(
         }
         WM_POPUP_CLOSED => {
             STATE.with(|s| {
-                if let Ok(mut borrow) = s.try_borrow_mut() {
-                    if let Some(state) = borrow.as_mut() {
-                        state.popup_hwnd = null_mut();
-                    }
+                if let Ok(mut borrow) = s.try_borrow_mut()
+                    && let Some(state) = borrow.as_mut()
+                {
+                    state.popup_hwnd = null_mut();
                 }
             });
             0
@@ -491,41 +493,41 @@ unsafe extern "system" fn daemon_wndproc(
         WM_POPUP_EXPAND_CHANGED => {
             let expanded = wparam != 0;
             STATE.with(|s| {
-                if let Ok(mut borrow) = s.try_borrow_mut() {
-                    if let Some(state) = borrow.as_mut() {
-                        state.individual_expanded = expanded;
-                    }
+                if let Ok(mut borrow) = s.try_borrow_mut()
+                    && let Some(state) = borrow.as_mut()
+                {
+                    state.individual_expanded = expanded;
                 }
             });
             0
         }
         WM_SNAPSHOT_READY => {
-            if let Ok(mut guard) = SNAPSHOT_LOCK.lock() {
-                if let Some(snap) = guard.take() {
-                    let popup = STATE.with(|s| {
-                        let Ok(mut borrow) = s.try_borrow_mut() else {
-                            return null_mut();
-                        };
-                        if let Some(state) = borrow.as_mut() {
-                            state.snapshots = snap.clone();
-                            state.popup_hwnd
-                        } else {
-                            null_mut()
-                        }
-                    });
-                    if !popup.is_null() {
-                        sync_popup_snapshots(popup, &snap);
+            if let Ok(mut guard) = SNAPSHOT_LOCK.lock()
+                && let Some(snap) = guard.take()
+            {
+                let popup = STATE.with(|s| {
+                    let Ok(mut borrow) = s.try_borrow_mut() else {
+                        return null_mut();
+                    };
+                    if let Some(state) = borrow.as_mut() {
+                        state.snapshots = snap.clone();
+                        state.popup_hwnd
+                    } else {
+                        null_mut()
                     }
+                });
+                if !popup.is_null() {
+                    sync_popup_snapshots(popup, &snap);
                 }
             }
             0
         }
         WM_DISPLAYCHANGE => {
             STATE.with(|s| {
-                if let Ok(borrow) = s.try_borrow() {
-                    if let Some(state) = borrow.as_ref() {
-                        let _ = state.tx.send(WorkerCmd::RefreshSnapshot);
-                    }
+                if let Ok(borrow) = s.try_borrow()
+                    && let Some(state) = borrow.as_ref()
+                {
+                    let _ = state.tx.send(WorkerCmd::RefreshSnapshot);
                 }
             });
             0
@@ -536,31 +538,31 @@ unsafe extern "system" fn daemon_wndproc(
                 toggle_slider_popup();
             } else {
                 STATE.with(|s| {
-                    if let Ok(borrow) = s.try_borrow() {
-                        if let Some(state) = borrow.as_ref() {
-                            let step = state.config.step.clamp(1, 100) as i32;
-                            let cmd = match id {
-                                HK_BRI_UP => Some(WorkerCmd::AdjustAll {
-                                    kind: ControlKind::Brightness,
-                                    delta: step,
-                                }),
-                                HK_BRI_DOWN => Some(WorkerCmd::AdjustAll {
-                                    kind: ControlKind::Brightness,
-                                    delta: -step,
-                                }),
-                                HK_CON_UP => Some(WorkerCmd::AdjustAll {
-                                    kind: ControlKind::Contrast,
-                                    delta: step,
-                                }),
-                                HK_CON_DOWN => Some(WorkerCmd::AdjustAll {
-                                    kind: ControlKind::Contrast,
-                                    delta: -step,
-                                }),
-                                _ => None,
-                            };
-                            if let Some(c) = cmd {
-                                let _ = state.tx.send(c);
-                            }
+                    if let Ok(borrow) = s.try_borrow()
+                        && let Some(state) = borrow.as_ref()
+                    {
+                        let step = state.config.step.clamp(1, 100) as i32;
+                        let cmd = match id {
+                            HK_BRI_UP => Some(WorkerCmd::AdjustAll {
+                                kind: ControlKind::Brightness,
+                                delta: step,
+                            }),
+                            HK_BRI_DOWN => Some(WorkerCmd::AdjustAll {
+                                kind: ControlKind::Brightness,
+                                delta: -step,
+                            }),
+                            HK_CON_UP => Some(WorkerCmd::AdjustAll {
+                                kind: ControlKind::Contrast,
+                                delta: step,
+                            }),
+                            HK_CON_DOWN => Some(WorkerCmd::AdjustAll {
+                                kind: ControlKind::Contrast,
+                                delta: -step,
+                            }),
+                            _ => None,
+                        };
+                        if let Some(c) = cmd {
+                            let _ = state.tx.send(c);
                         }
                     }
                 });
@@ -600,12 +602,11 @@ unsafe extern "system" fn daemon_wndproc(
         _ => {
             if msg != 0 && msg == TASKBAR_CREATED_MSG.with(|m| m.get()) {
                 STATE.with(|s| {
-                    if let Ok(borrow) = s.try_borrow() {
-                        if let Some(state) = borrow.as_ref() {
-                            if let Some(tray) = state.tray.as_ref() {
-                                tray.re_add();
-                            }
-                        }
+                    if let Ok(borrow) = s.try_borrow()
+                        && let Some(state) = borrow.as_ref()
+                        && let Some(tray) = state.tray.as_ref()
+                    {
+                        tray.re_add();
                     }
                 });
                 return 0;

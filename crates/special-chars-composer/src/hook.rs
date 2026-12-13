@@ -140,12 +140,11 @@ impl HookEngine {
     }
 
     fn check_timeout(&mut self) {
-        if self.composing {
-            if let (Some(limit), Some(started)) = (self.timeout, self.started_at) {
-                if started.elapsed() > limit {
-                    self.reset_compose();
-                }
-            }
+        if self.composing
+            && let (Some(limit), Some(started)) = (self.timeout, self.started_at)
+            && started.elapsed() > limit
+        {
+            self.reset_compose();
         }
     }
 
@@ -301,8 +300,7 @@ fn is_ctrl_or_win_down() -> bool {
 
 fn translate_vk_to_char(raw_vk: u32, scan: u32) -> Option<char> {
     let mut state = [0u8; 256];
-    if is_async_key_down(VK_SHIFT) || is_async_key_down(VK_LSHIFT) || is_async_key_down(VK_RSHIFT)
-    {
+    if is_async_key_down(VK_SHIFT) || is_async_key_down(VK_LSHIFT) || is_async_key_down(VK_RSHIFT) {
         state[VK_SHIFT as usize] = 0x80;
     }
     if unsafe { (GetKeyState(VK_CAPITAL as i32) & 1) != 0 } {
@@ -397,7 +395,11 @@ fn send_unicode_text(text: &str) {
     }
 
     unsafe {
-        SendInput(inputs.len() as u32, inputs.as_ptr(), size_of::<INPUT>() as i32);
+        SendInput(
+            inputs.len() as u32,
+            inputs.as_ptr(),
+            size_of::<INPUT>() as i32,
+        );
     }
 }
 
@@ -432,11 +434,7 @@ where
     ENGINE.with(|e| e.borrow_mut().as_mut().map(f))
 }
 
-unsafe extern "system" fn ll_keyboard_proc(
-    ncode: i32,
-    wparam: WPARAM,
-    lparam: LPARAM,
-) -> LRESULT {
+unsafe extern "system" fn ll_keyboard_proc(ncode: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
     if ncode >= 0 && lparam != 0 {
         let kb = unsafe { &*(lparam as *const KBDLLHOOKSTRUCT) };
         let swallow = ENGINE.with(|e| {

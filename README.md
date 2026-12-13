@@ -1,5 +1,9 @@
 # DesktopUtils
 
+[![CI](https://github.com/ARGI-BERRI/DesktopUtils/actions/workflows/ci.yml/badge.svg)](https://github.com/ARGI-BERRI/DesktopUtils/actions/workflows/ci.yml)
+[![Latest Release](https://img.shields.io/github/v/release/ARGI-BERRI/DesktopUtils)](https://github.com/ARGI-BERRI/DesktopUtils/releases/latest)
+[![License](https://img.shields.io/github/license/ARGI-BERRI/DesktopUtils)](LICENSE)
+
 Lightweight Windows desktop utilities written in pure Rust and Win32 APIs, designed for minimal CPU, RAM, and 0-VRAM overhead as lightweight alternatives to heavier suites like PowerToys.
 
 ## Features
@@ -75,6 +79,12 @@ Each executable loads `<app>.toml` in the following priority order (auto-generat
 2. **Standard mode**: `%APPDATA%\DesktopUtils\<app>.toml`
 
 Right-click any tray icon and select **Open Config** to edit its TOML file, then **Reload Config** (or **Reload Rules & Config**) to apply changes without restarting.
+
+---
+
+## Download
+
+Pre-built Windows x86_64 binaries (`DesktopUtils-v*-x86_64-windows.zip`, standalone `.exe` executables, and `SHA256SUMS.txt`) are published on the [GitHub Releases](https://github.com/ARGI-BERRI/DesktopUtils/releases/latest) page.
 
 ---
 

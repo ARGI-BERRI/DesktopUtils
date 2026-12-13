@@ -38,7 +38,7 @@ pub fn current_local_clock() -> LocalClock {
 }
 
 fn is_leap_year(year: u16) -> bool {
-    (year % 4 == 0 && year % 100 != 0) || (year % 400 == 0)
+    (year.is_multiple_of(4) && !year.is_multiple_of(100)) || year.is_multiple_of(400)
 }
 
 fn day_of_year(year: u16, month: u16, day: u16) -> u16 {
@@ -66,15 +66,12 @@ pub fn compute_sunrise_sunset(
     let gamma = (2.0 * std::f64::consts::PI / days_in_year) * (doy - 1.0);
 
     let eqtime = 229.18
-        * (0.000075
-            + 0.001868 * gamma.cos()
+        * (0.000075 + 0.001868 * gamma.cos()
             - 0.032077 * gamma.sin()
             - 0.014615 * (2.0 * gamma).cos()
             - 0.040849 * (2.0 * gamma).sin());
 
-    let decl = 0.006918
-        - 0.399912 * gamma.cos()
-        + 0.070257 * gamma.sin()
+    let decl = 0.006918 - 0.399912 * gamma.cos() + 0.070257 * gamma.sin()
         - 0.006758 * (2.0 * gamma).cos()
         + 0.000907 * (2.0 * gamma).sin()
         - 0.002697 * (3.0 * gamma).cos()
@@ -82,8 +79,7 @@ pub fn compute_sunrise_sunset(
 
     let lat_rad = latitude.to_radians();
     let zenith_rad = 90.833_f64.to_radians();
-    let cos_ha =
-        zenith_rad.cos() / (lat_rad.cos() * decl.cos()) - lat_rad.tan() * decl.tan();
+    let cos_ha = zenith_rad.cos() / (lat_rad.cos() * decl.cos()) - lat_rad.tan() * decl.tan();
 
     if !(-1.0..=1.0).contains(&cos_ha) {
         return None;

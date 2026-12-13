@@ -89,13 +89,12 @@ fn make_tray_visual(enabled: bool, composing: bool, compose_key: &str) -> (HICON
 fn refresh_tray() {
     let enabled = with_engine(|e| e.is_enabled()).unwrap_or(true);
     STATE.with(|s| {
-        if let Ok(mut borrow) = s.try_borrow_mut() {
-            if let Some(state) = borrow.as_mut() {
-                let (icon, tip) =
-                    make_tray_visual(enabled, state.composing, &state.config.compose_key);
-                if let Some(tray) = state.tray.as_mut() {
-                    tray.update(icon, &tip);
-                }
+        if let Ok(mut borrow) = s.try_borrow_mut()
+            && let Some(state) = borrow.as_mut()
+        {
+            let (icon, tip) = make_tray_visual(enabled, state.composing, &state.config.compose_key);
+            if let Some(tray) = state.tray.as_mut() {
+                tray.update(icon, &tip);
             }
         }
     });
@@ -174,10 +173,10 @@ fn show_context_menu() {
                     e.set_enabled(next);
                 });
                 STATE.with(|s| {
-                    if let Ok(mut borrow) = s.try_borrow_mut() {
-                        if let Some(state) = borrow.as_mut() {
-                            state.composing = false;
-                        }
+                    if let Ok(mut borrow) = s.try_borrow_mut()
+                        && let Some(state) = borrow.as_mut()
+                    {
+                        state.composing = false;
                     }
                 });
                 refresh_tray();
@@ -191,11 +190,11 @@ fn show_context_menu() {
                     e.update_config(vk, cfg.timeout_ms, cfg.beep_on_invalid, trie);
                 });
                 STATE.with(|s| {
-                    if let Ok(mut borrow) = s.try_borrow_mut() {
-                        if let Some(state) = borrow.as_mut() {
-                            state.config = cfg;
-                            state.composing = false;
-                        }
+                    if let Ok(mut borrow) = s.try_borrow_mut()
+                        && let Some(state) = borrow.as_mut()
+                    {
+                        state.config = cfg;
+                        state.composing = false;
                     }
                 });
                 refresh_tray();
@@ -206,26 +205,26 @@ fn show_context_menu() {
             },
             id if id >= CMD_KEY_BASE => {
                 let idx = (id - CMD_KEY_BASE) as usize;
-                if let Some(&(key_name, _)) = COMPOSE_KEY_CHOICES.get(idx) {
-                    if let Some(vk) = parse_compose_vk(key_name) {
-                        persist_compose_key(&cfg_path, key_name);
-                        let (timeout_ms, beep, extra) = STATE.with(|s| {
-                            let mut borrow = s.borrow_mut();
-                            let state = borrow.as_mut().unwrap();
-                            state.config.compose_key = key_name.to_string();
-                            state.composing = false;
-                            (
-                                state.config.timeout_ms,
-                                state.config.beep_on_invalid,
-                                state.config.extra_rules_path.clone(),
-                            )
-                        });
-                        let trie = ComposeTrie::build_default(&extra);
-                        with_engine(|e| {
-                            e.update_config(vk, timeout_ms, beep, trie);
-                        });
-                        refresh_tray();
-                    }
+                if let Some(&(key_name, _)) = COMPOSE_KEY_CHOICES.get(idx)
+                    && let Some(vk) = parse_compose_vk(key_name)
+                {
+                    persist_compose_key(&cfg_path, key_name);
+                    let (timeout_ms, beep, extra) = STATE.with(|s| {
+                        let mut borrow = s.borrow_mut();
+                        let state = borrow.as_mut().unwrap();
+                        state.config.compose_key = key_name.to_string();
+                        state.composing = false;
+                        (
+                            state.config.timeout_ms,
+                            state.config.beep_on_invalid,
+                            state.config.extra_rules_path.clone(),
+                        )
+                    });
+                    let trie = ComposeTrie::build_default(&extra);
+                    with_engine(|e| {
+                        e.update_config(vk, timeout_ms, beep, trie);
+                    });
+                    refresh_tray();
                 }
             }
             _ => {}
@@ -248,10 +247,10 @@ unsafe extern "system" fn daemon_wndproc(
                     e.set_enabled(next);
                 });
                 STATE.with(|s| {
-                    if let Ok(mut borrow) = s.try_borrow_mut() {
-                        if let Some(state) = borrow.as_mut() {
-                            state.composing = false;
-                        }
+                    if let Ok(mut borrow) = s.try_borrow_mut()
+                        && let Some(state) = borrow.as_mut()
+                    {
+                        state.composing = false;
                     }
                 });
                 refresh_tray();
@@ -263,10 +262,10 @@ unsafe extern "system" fn daemon_wndproc(
         WM_COMPOSE_STATE => {
             let composing = wparam != 0;
             STATE.with(|s| {
-                if let Ok(mut borrow) = s.try_borrow_mut() {
-                    if let Some(state) = borrow.as_mut() {
-                        state.composing = composing;
-                    }
+                if let Ok(mut borrow) = s.try_borrow_mut()
+                    && let Some(state) = borrow.as_mut()
+                {
+                    state.composing = composing;
                 }
             });
             refresh_tray();
@@ -300,12 +299,11 @@ unsafe extern "system" fn daemon_wndproc(
         _ => {
             if msg != 0 && msg == TASKBAR_CREATED_MSG.with(|m| m.get()) {
                 STATE.with(|s| {
-                    if let Ok(borrow) = s.try_borrow() {
-                        if let Some(state) = borrow.as_ref() {
-                            if let Some(tray) = state.tray.as_ref() {
-                                tray.re_add();
-                            }
-                        }
+                    if let Ok(borrow) = s.try_borrow()
+                        && let Some(state) = borrow.as_ref()
+                        && let Some(tray) = state.tray.as_ref()
+                    {
+                        tray.re_add();
                     }
                 });
                 return 0;
@@ -318,7 +316,10 @@ unsafe extern "system" fn daemon_wndproc(
 fn main() {
     enable_per_monitor_dpi();
     let args: Vec<String> = std::env::args().skip(1).collect();
-    if args.iter().any(|a| a == "--help" || a == "-h" || a == "help") {
+    if args
+        .iter()
+        .any(|a| a == "--help" || a == "-h" || a == "help")
+    {
         attach_parent_console();
         cli_println(
             "SpecialCharsComposer - Lightweight 0-VRAM Latin/diacritic Compose key utility\n\
@@ -330,7 +331,8 @@ fn main() {
         return;
     }
 
-    let Some(_instance) = SingleInstance::acquire("Local\\DesktopUtils_SpecialCharsComposer") else {
+    let Some(_instance) = SingleInstance::acquire("Local\\DesktopUtils_SpecialCharsComposer")
+    else {
         return;
     };
 

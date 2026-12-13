@@ -67,16 +67,14 @@ fn should_skip_window(hwnd: HWND, cfg: &Config) -> bool {
         }
     }
 
-    if !cfg.exclude_processes.is_empty() {
-        if let Some(exe_name) = window_process_basename(hwnd) {
-            if cfg
-                .exclude_processes
-                .iter()
-                .any(|p| p.eq_ignore_ascii_case(&exe_name))
-            {
-                return true;
-            }
-        }
+    if !cfg.exclude_processes.is_empty()
+        && let Some(exe_name) = window_process_basename(hwnd)
+        && cfg
+            .exclude_processes
+            .iter()
+            .any(|p| p.eq_ignore_ascii_case(&exe_name))
+    {
+        return true;
     }
 
     false
@@ -145,7 +143,10 @@ unsafe extern "system" fn enum_windows_proc(hwnd: HWND, lparam: LPARAM) -> BOOL 
 pub fn apply_to_all(cfg: &Config, enabled: bool) {
     let ctx = EnumCtx { cfg, enabled };
     unsafe {
-        EnumWindows(Some(enum_windows_proc), &ctx as *const EnumCtx<'_> as LPARAM);
+        EnumWindows(
+            Some(enum_windows_proc),
+            &ctx as *const EnumCtx<'_> as LPARAM,
+        );
     }
 }
 

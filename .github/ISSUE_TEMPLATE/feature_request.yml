@@ -1,0 +1,35 @@
+name: Feature Request
+description: Suggest an enhancement or new feature for DesktopUtils
+title: "[Feature]: "
+labels:
+  - enhancement
+body:
+  - type: dropdown
+    id: utility
+    attributes:
+      label: Utility
+      description: Which DesktopUtils executable does this relate to?
+      options:
+        - DisplayController.exe
+        - LightSwitcher.exe
+        - SpecialCharsComposer.exe
+        - NoRoundedCorners.exe
+        - Multiple / Workspace
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem / Use Case
+      description: What workflow or limitation are you trying to solve?
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Solution
+      description: How would you expect this feature or configuration option to work?
+    validations:
+      required: false
